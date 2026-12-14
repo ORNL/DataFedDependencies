@@ -604,12 +604,53 @@ install_foxx_cli() {
 }
 
 install_arangodb() {
-  LD_LIBRARY_PATH="$LD_LIBRARY_PATH" curl -OL https://download.arangodb.com/arangodb312/DEBIAN/Release.key
-  "$SUDO_CMD" apt-key add - < Release.key
-  echo 'deb https://download.arangodb.com/arangodb312/DEBIAN/ /' | "$SUDO_CMD" tee /etc/apt/sources.list.d/arangodb.list
-  "$SUDO_CMD" apt-get install apt-transport-https
-  "$SUDO_CMD" apt-get update
-  "$SUDO_CMD" apt-get install "arangodb3=${DATAFED_ARANGODB_VERSION}*"
+  local package_version="${DATAFED_ARANGODB_VERSION}-${DATAFED_ARANGODB_PACKAGE_REVISION}"
+  local installed_version
+  installed_version=$(dpkg-query -W -f='${Status} ${Version}' arangodb3e 2>/dev/null || true)
+  if [ "$installed_version" == "install ok installed ${package_version}" ]; then
+    echo "INFO - ArangoDB ${package_version} already installed, skipping..."
+    return 0
+  fi
+
+  local arch
+  arch=$(dpkg --print-architecture)
+  local expected_sha256
+  case "$arch" in
+    amd64) expected_sha256="$DATAFED_ARANGODB_DEB_SHA256_AMD64" ;;
+    arm64) expected_sha256="$DATAFED_ARANGODB_DEB_SHA256_ARM64" ;;
+    *)
+      echo "ERROR - ArangoDB packages are not available for architecture: $arch" >&2
+      return 1
+      ;;
+  esac
+
+  local package="arangodb3e_${package_version}_${arch}.deb"
+  local download_dir
+  download_dir=$(mktemp -d)
+
+  if ! LD_LIBRARY_PATH="$LD_LIBRARY_PATH" curl --fail -sSL \
+      -o "${download_dir}/${package}" \
+      "${DATAFED_ARANGODB_DEB_BASE_URL}/${arch}/${package}"; then
+    echo "ERROR - Failed to download ArangoDB package: ${package}" >&2
+    rm -rf "$download_dir"
+    return 1
+  fi
+
+  if ! echo "${expected_sha256}  ${download_dir}/${package}" | sha256sum --check --status; then
+    echo "ERROR - Checksum mismatch for ArangoDB package: ${package}" >&2
+    rm -rf "$download_dir"
+    return 1
+  fi
+
+  # Installing the file through apt resolves its dependencies and replaces the
+  # older arangodb3 package, which arangodb3e declares as conflicting.
+  # _apt must be able to read the file, so open up the temporary directory.
+  chmod 755 "$download_dir"
+  chmod 644 "${download_dir}/${package}"
+  "$SUDO_CMD" apt-get install -y "${download_dir}/${package}"
+  local status=$?
+  rm -rf "$download_dir"
+  return $status
 }
 
 install_openssl() {

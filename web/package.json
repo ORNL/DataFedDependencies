@@ -11,7 +11,7 @@
     "protobufjs": "^8.8.1",
     "uuid": "^14.0.3",
     "zeromq": "file:./zeromq-compat",
-    "sanitize-html": "^2.18.1"
+    "sanitize-html": "^2.18.2"
   },
   "devDependencies": {
     "chai": "^6.3.0",
@@ -28,6 +28,8 @@
     "ip-address@^10.0.0": "^10.7.1",
     "postcss-selector-parser@^7.0.0": "^7.1.6",
     "undici@^6.0.0": "^6.29.1",
-    "http-cache-semantics@^4.0.0": "^4.3.0"
+    "http-cache-semantics@^4.0.0": "^4.3.0",
+    "glob@^13.0.0": "^14.0.9",
+    "minimatch@^10.0.0": "^11.0.13"
   }
 }
